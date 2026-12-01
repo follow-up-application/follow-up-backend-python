@@ -57,4 +57,5 @@ eportes\ para control de tareas y certificados emitidos.
 - [x] Generadores de documentos (PDF con ReportLab y Excel con XlsxWriter).
 - [x] Consultas SQL de solo lectura sobre base academica y Catalogo Registry.
 - [x] Tareas asincronas con Celery y Redis.
+- [x] Endpoints REST v1 de reportes, documentos y certificados.
 - [ ] Generacion de especificacion OpenAPI (\openapi.json\) y coleccion Postman.
