@@ -55,6 +55,7 @@ class CrearDocumentoView(APIView):
         job, created = DocumentJob.objects.get_or_create(
             idempotency_key=idempotency_key,
             defaults={
+                "kind": kind,
                 "tipo": tipo,
                 "formato": formato,
                 "solicitado_por": solicitado_por,

@@ -50,6 +50,7 @@ TIME_ZONE = CELERY_TIMEZONE
 LANGUAGE_CODE = "es-ar"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+TEST_RUNNER = "reports.test_runner.ReportsTestRunner"
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [],

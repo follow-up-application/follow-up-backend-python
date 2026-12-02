@@ -79,7 +79,12 @@ def generar_documento(self, job_id: str) -> None:
     job.save(update_fields=["estado", "progreso", "updated_at"])
 
     try:
-        catalogo = {**REPORTES, **CERTIFICADOS}
+        if job.kind == "reporte":
+            catalogo = REPORTES
+        elif job.kind == "certificado":
+            catalogo = CERTIFICADOS
+        else:
+            raise ValueError(f"KIND_NO_REGISTRADO: {job.kind}")
         if job.tipo not in catalogo:
             raise ValueError(f"TIPO_NO_REGISTRADO: {job.tipo}")
 
@@ -111,7 +116,7 @@ def generar_documento(self, job_id: str) -> None:
             "storage_path", "checksum", "total_filas", "progreso", "estado", "updated_at"
         ])
 
-        if job.tipo in CERTIFICADOS:
+        if job.kind == "certificado":
             emitir_certificado(job)
 
         logger.info(f"Job {job_id} finalizado exitosamente en {path}")
