@@ -10,8 +10,13 @@ class DocumentJob(models.Model):
         ("fallido", "fallido"),
         ("cancelado", "cancelado"),
     ]
+    KINDS = [
+        ("reporte", "reporte"),
+        ("certificado", "certificado"),
+    ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    kind = models.CharField(max_length=12, choices=KINDS, default="reporte")
     tipo = models.CharField(max_length=40)
     formato = models.CharField(max_length=4)
     estado = models.CharField(max_length=16, default="pendiente")

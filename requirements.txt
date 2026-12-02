@@ -8,3 +8,4 @@ redis>=5.1
 reportlab>=4.2
 XlsxWriter>=3.2
 Pillow>=11.0
+packaging>=24.0
