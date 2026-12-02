@@ -11,7 +11,7 @@ def query_auditoria(filtros: dict[str, Any], snapshot: dict[str, Any] | None = N
            entidad,
            entidad_id,
            accion,
-           actor_id,
+           actor_id::text AS actor_id,
            COALESCE(actor_role, '') AS actor_role,
            COALESCE(motivo, '') AS motivo,
            TO_CHAR(ocurrido_en, 'YYYY-MM-DD HH24:MI:SS') AS ocurrido_en

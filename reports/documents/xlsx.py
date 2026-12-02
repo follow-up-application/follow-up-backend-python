@@ -1,5 +1,21 @@
+from datetime import date, datetime
+from decimal import Decimal
 from pathlib import Path
+from uuid import UUID
+
 import xlsxwriter
+
+
+def _normalize_value(value):
+    if value is None:
+        return ""
+    if isinstance(value, UUID):
+        return str(value)
+    if isinstance(value, Decimal):
+        return float(value)
+    if isinstance(value, (str, int, float, bool, date, datetime)):
+        return value
+    return str(value)
 
 
 def build_xlsx(path: Path, *, titulo: str, columnas: list[str], filas: list[list]) -> None:
@@ -24,7 +40,7 @@ def build_xlsx(path: Path, *, titulo: str, columnas: list[str], filas: list[list
     # Escribir las filas de datos
     for row, fila in enumerate(filas, start=2):
         for col, valor in enumerate(fila):
-            sheet.write(row, col, valor)
+            sheet.write(row, col, _normalize_value(valor))
 
     # Inmovilizar encabezados para que no desaparezcan al scrollear
     sheet.freeze_panes(2, 0)
