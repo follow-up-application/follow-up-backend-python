@@ -10,9 +10,51 @@ from reports.documents.pdf import build_pdf
 from reports.documents.storage import job_path, sha256_file
 from reports.documents.xlsx import build_xlsx
 from reports.models import Certificate, DocumentJob
+from reports.queries.base import execute_query
 from reports.registry import CERTIFICADOS, REPORTES
 
 logger = logging.getLogger(__name__)
+
+
+def obtener_datos_institucion() -> dict:
+    """
+    Lee los datos institucionales (nombre, cue, direccion, telefono, email)
+    desde la tabla instituciones en la BD academica, con fallback seguro.
+    """
+    fallback = {"nombre": getattr(settings, "INSTITUCION_NOMBRE", "Institucion Educativa")}
+    try:
+        sql = "SELECT nombre, cue, direccion, telefono, email FROM instituciones LIMIT 1;"
+        _, filas = execute_query(sql)
+        if not filas:
+            return fallback
+        nombre, cue, direccion, telefono, email = filas[0]
+        return {
+            "nombre": nombre or fallback["nombre"],
+            "cue": cue or "",
+            "direccion": direccion or "",
+            "telefono": telefono or "",
+            "email": email or "",
+        }
+    except Exception as err:
+        logger.debug(f"No se pudieron leer datos de instituciones (usando fallback): {err}")
+        return fallback
+
+
+def obtener_nombre_alumno(alumno_id: str | None) -> str:
+    """
+    Obtiene el nombre completo del alumno para el parrafo formal de certificados,
+    con fallback silencioso si no existe o falla la consulta.
+    """
+    if not alumno_id or alumno_id == "None":
+        return ""
+    try:
+        sql = "SELECT first_name || ' ' || last_name FROM users WHERE id = %(alumno_id)s::uuid LIMIT 1;"
+        _, filas = execute_query(sql, {"alumno_id": alumno_id})
+        if filas and filas[0][0]:
+            return str(filas[0][0]).strip()
+    except Exception as err:
+        logger.debug(f"No se pudo leer nombre de alumno {alumno_id}: {err}")
+    return ""
 
 
 def preparar_datos_certificado(job: DocumentJob) -> dict:
@@ -117,22 +159,28 @@ def generar_documento(self, job_id: str) -> None:
         storage_dir = Path(getattr(settings, "STORAGE_DIR", "storage/documents"))
         path = job_path(storage_dir, job.id, job.formato)
 
+        institucion_meta = obtener_datos_institucion()
         cert_data = preparar_datos_certificado(job) if job.kind == "certificado" else None
-        certificado_pdf = (
-            {"numero": cert_data["numero"], "hash": cert_data["hash_sha256"]}
-            if cert_data
-            else None
-        )
+        if cert_data:
+            alumno_nombre = obtener_nombre_alumno(cert_data["payload"].get("alumno_id"))
+            certificado_pdf = {
+                "numero": cert_data["numero"],
+                "hash": cert_data["hash_sha256"],
+                "alumno": alumno_nombre,
+            }
+        else:
+            certificado_pdf = None
 
         if job.formato == "pdf":
-            institucion = getattr(settings, "INSTITUCION_NOMBRE", "Institucion Educativa")
             build_pdf(
                 path,
                 titulo=titulo,
                 columnas=columnas,
                 filas=filas,
-                institucion=institucion,
+                institucion=institucion_meta.get("nombre", "Institucion Educativa"),
                 certificado=certificado_pdf,
+                filtros=job.filtros if job.kind == "reporte" else None,
+                institucion_meta=institucion_meta,
             )
         else:
             build_xlsx(path, titulo=titulo, columnas=columnas, filas=filas)
