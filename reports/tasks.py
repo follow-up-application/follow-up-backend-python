@@ -15,14 +15,14 @@ from reports.registry import CERTIFICADOS, REPORTES
 logger = logging.getLogger(__name__)
 
 
-def emitir_certificado(job: DocumentJob) -> Certificate:
+def preparar_datos_certificado(job: DocumentJob) -> dict:
     """
-    Genera el numero secuencial oficial, calcula el hash SHA-256 canonico
-    y persiste el certificado en la base de datos.
+    Calcula el numero secuencial oficial, el payload y el hash SHA-256 canonico
+    antes de renderizar el PDF para poder incrustarlos en el codigo QR.
     """
     current_year = timezone.now().year
     prefix = f"CERT-{current_year}-"
-    
+
     ultimo_cert = (
         Certificate.objects.filter(numero__startswith=prefix)
         .order_by("-numero")
@@ -50,14 +50,30 @@ def emitir_certificado(job: DocumentJob) -> Certificate:
     canonical_payload = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     hash_sha256 = hashlib.sha256(canonical_payload.encode("utf-8")).hexdigest()
 
+    return {
+        "numero": numero,
+        "payload": payload,
+        "hash_sha256": hash_sha256,
+    }
+
+
+def emitir_certificado(job: DocumentJob, cert_data: dict | None = None) -> Certificate:
+    """
+    Persiste el certificado oficial en la base de datos usando los datos canonicos
+    ya incrustados en el QR del PDF (o generandolos si se invoca directamente).
+    """
+    if cert_data is None:
+        cert_data = preparar_datos_certificado(job)
+
+    payload = cert_data["payload"]
     certificado = Certificate.objects.create(
-        numero=numero,
+        numero=cert_data["numero"],
         tipo=job.tipo,
         alumno_id=payload["alumno_id"],
         ciclo_lectivo_id=payload["ciclo_lectivo_id"],
         job=job,
         payload=payload,
-        hash_sha256=hash_sha256,
+        hash_sha256=cert_data["hash_sha256"],
         pdf_path=job.storage_path,
     )
     return certificado
@@ -101,9 +117,23 @@ def generar_documento(self, job_id: str) -> None:
         storage_dir = Path(getattr(settings, "STORAGE_DIR", "storage/documents"))
         path = job_path(storage_dir, job.id, job.formato)
 
+        cert_data = preparar_datos_certificado(job) if job.kind == "certificado" else None
+        certificado_pdf = (
+            {"numero": cert_data["numero"], "hash": cert_data["hash_sha256"]}
+            if cert_data
+            else None
+        )
+
         if job.formato == "pdf":
             institucion = getattr(settings, "INSTITUCION_NOMBRE", "Institucion Educativa")
-            build_pdf(path, titulo=titulo, columnas=columnas, filas=filas, institucion=institucion)
+            build_pdf(
+                path,
+                titulo=titulo,
+                columnas=columnas,
+                filas=filas,
+                institucion=institucion,
+                certificado=certificado_pdf,
+            )
         else:
             build_xlsx(path, titulo=titulo, columnas=columnas, filas=filas)
 
@@ -117,7 +147,7 @@ def generar_documento(self, job_id: str) -> None:
         ])
 
         if job.kind == "certificado":
-            emitir_certificado(job)
+            emitir_certificado(job, cert_data=cert_data)
 
         logger.info(f"Job {job_id} finalizado exitosamente en {path}")
 
